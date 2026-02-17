@@ -19,7 +19,7 @@ export function LoadingScreen() {
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.5 }}
-          className="fixed inset-0 z-[9999] bg-[#0F172A] flex items-center justify-center"
+          className="fixed inset-0 z-[9999] bg-[var(--site-bg)] flex items-center justify-center"
         >
           <div className="text-center">
             {/* Logo Animation */}
@@ -33,18 +33,18 @@ export function LoadingScreen() {
               }}
               className="mb-8"
             >
-              <h1 className="text-6xl font-bold bg-gradient-to-r from-[#1E3A8A] via-[#3B82F6] to-[#B91C1C] bg-clip-text text-transparent">
-                Portfolio
+              <h1 className="text-6xl font-bold bg-gradient-to-r from-[var(--site-primary)] via-[var(--site-primary-accent)] to-[var(--site-secondary)] bg-clip-text text-transparent">
+                Ib Design
               </h1>
             </motion.div>
 
             {/* Loading Bar */}
-            <div className="w-64 h-1 bg-[#1E3A8A]/20 rounded-full overflow-hidden">
+            <div className="w-64 h-1 bg-[var(--site-primary)]/20 rounded-full overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: "100%" }}
                 transition={{ duration: 1.5, ease: "easeInOut" }}
-                className="h-full bg-gradient-to-r from-[#1E3A8A] via-[#3B82F6] to-[#B91C1C]"
+                className="h-full bg-gradient-to-r from-[var(--site-primary)] via-[var(--site-primary-accent)] to-[var(--site-secondary)]"
               />
             </div>
 
@@ -53,7 +53,7 @@ export function LoadingScreen() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5 }}
-              className="mt-4 text-[#CBD5E1]"
+              className="mt-4 text-[var(--site-text-muted)]"
             >
               Chargement en cours...
             </motion.p>
@@ -63,3 +63,4 @@ export function LoadingScreen() {
     </AnimatePresence>
   );
 }
+

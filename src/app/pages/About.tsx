@@ -3,6 +3,15 @@ import { ImageWithFallback } from "../components/figma/ImageWithFallback";
 import { Link } from "react-router";
 import { Palette, Lightbulb, Target, Award } from "lucide-react";
 
+const ABOUT_IMAGE_CANDIDATES = [
+  "/image/about.jpg",
+  "/image/about.png",
+  "/image/about-hero.jpg",
+  "/image/about-hero.png",
+  "/image/apropos.jpg",
+  "/image/apropos.png",
+];
+
 export function About() {
   const skills = [
     "Adobe Photoshop",
@@ -53,11 +62,11 @@ export function About() {
         >
           <h1 className="text-5xl md:text-6xl font-bold mb-6">
             À Propos de{" "}
-            <span className="bg-gradient-to-r from-[#1E3A8A] via-[#3B82F6] to-[#B91C1C] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[var(--site-primary)] via-[var(--site-primary-accent)] to-[var(--site-secondary)] bg-clip-text text-transparent">
               Moi
             </span>
           </h1>
-          <p className="text-xl text-[#CBD5E1] max-w-2xl mx-auto">
+          <p className="text-xl text-[var(--site-text-muted)] max-w-2xl mx-auto">
             Designer graphique passionné avec plus de 5 ans d'expérience
           </p>
         </motion.div>
@@ -72,9 +81,13 @@ export function About() {
             className="relative"
           >
             <div className="relative rounded-3xl overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-br from-[#1E3A8A]/30 to-[#B91C1C]/30 mix-blend-overlay" />
+              <div className="absolute inset-0 bg-gradient-to-br from-[var(--site-primary)]/30 to-[var(--site-secondary)]/30 mix-blend-overlay" />
               <ImageWithFallback
-                src="https://images.unsplash.com/photo-1740128041074-7fc1593e7851?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBkZXNpZ25lciUyMHBvcnRyYWl0JTIwbW9kZXJufGVufDF8fHx8MTc3MTMxODYzMnww&ixlib=rb-4.1.0&q=80&w=1080"
+                src={ABOUT_IMAGE_CANDIDATES[0]}
+                fallbackSrcs={[
+                  ...ABOUT_IMAGE_CANDIDATES.slice(1),
+                  "/public/images/profi1r.png",
+                ]}
                 alt="Designer Profile"
                 className="w-full h-auto"
               />
@@ -85,13 +98,13 @@ export function About() {
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.5 }}
-              className="absolute -bottom-6 -right-6 bg-[#0F172A]/90 backdrop-blur-xl border border-[#1E3A8A]/30 rounded-2xl p-6 shadow-2xl"
+              className="absolute -bottom-6 -right-6 bg-[var(--site-bg)]/90 backdrop-blur-xl border border-[var(--site-primary)]/30 rounded-2xl p-6 shadow-2xl"
             >
               <div className="text-center">
-                <div className="text-3xl font-bold bg-gradient-to-r from-[#1E3A8A] to-[#B91C1C] bg-clip-text text-transparent">
+                <div className="text-3xl font-bold bg-gradient-to-r from-[var(--site-primary)] to-[var(--site-secondary)] bg-clip-text text-transparent">
                   5+
                 </div>
-                <div className="text-sm text-[#CBD5E1]">Années<br />d'expérience</div>
+                <div className="text-sm text-[var(--site-text-muted)]">Années<br />d'expérience</div>
               </div>
             </motion.div>
           </motion.div>
@@ -106,7 +119,7 @@ export function About() {
             <h2 className="text-3xl md:text-4xl font-bold">
               Designer Graphique & Créatif Visuel
             </h2>
-            <div className="space-y-4 text-lg text-[#CBD5E1]">
+            <div className="space-y-4 text-lg text-[var(--site-text-muted)]">
               <p>
                 Passionné par le design depuis mon plus jeune âge, j'ai développé
                 une expertise pointue dans la création d'identités visuelles fortes
@@ -128,7 +141,7 @@ export function About() {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="mt-6 px-8 py-4 bg-gradient-to-r from-[#B91C1C] to-[#DC2626] rounded-full font-semibold shadow-lg shadow-[#B91C1C]/50"
+                className="mt-6 px-8 py-4 bg-gradient-to-r from-[var(--site-secondary)] to-[var(--site-secondary-accent)] rounded-full font-semibold shadow-lg shadow-[var(--site-secondary)]/50"
               >
                 Travaillons ensemble
               </motion.button>
@@ -154,13 +167,13 @@ export function About() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1 }}
-                className="p-6 rounded-2xl bg-gradient-to-br from-[#1E3A8A]/10 to-[#B91C1C]/10 border border-[#1E3A8A]/20 hover:border-[#1E3A8A]/40 transition-all duration-300"
+                className="p-6 rounded-2xl bg-gradient-to-br from-[var(--site-primary)]/10 to-[var(--site-secondary)]/10 border border-[var(--site-primary)]/20 hover:border-[var(--site-primary)]/40 transition-all duration-300"
               >
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1E3A8A] to-[#3B82F6] flex items-center justify-center mb-4">
+                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[var(--site-primary)] to-[var(--site-primary-accent)] flex items-center justify-center mb-4">
                   <value.icon className="w-6 h-6" />
                 </div>
                 <h3 className="text-xl font-bold mb-2">{value.title}</h3>
-                <p className="text-[#CBD5E1]">{value.description}</p>
+                <p className="text-[var(--site-text-muted)]">{value.description}</p>
               </motion.div>
             ))}
           </div>
@@ -176,7 +189,7 @@ export function About() {
           <h2 className="text-3xl md:text-4xl font-bold mb-8">
             Compétences & Expertise
           </h2>
-          <p className="text-xl text-[#CBD5E1] mb-12 max-w-2xl mx-auto">
+          <p className="text-xl text-[var(--site-text-muted)] mb-12 max-w-2xl mx-auto">
             Maîtrise complète des outils professionnels et techniques de design
           </p>
           <div className="flex flex-wrap justify-center gap-4">
@@ -188,7 +201,7 @@ export function About() {
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.05 }}
                 whileHover={{ scale: 1.1, rotate: 2 }}
-                className="px-6 py-3 bg-gradient-to-br from-[#1E3A8A]/20 to-[#B91C1C]/20 rounded-full border border-[#1E3A8A]/30 hover:border-[#1E3A8A]/50 transition-all duration-300 cursor-default"
+                className="px-6 py-3 bg-gradient-to-br from-[var(--site-primary)]/20 to-[var(--site-secondary)]/20 rounded-full border border-[var(--site-primary)]/30 hover:border-[var(--site-primary)]/50 transition-all duration-300 cursor-default"
               >
                 <span className="font-semibold">{skill}</span>
               </motion.div>
@@ -199,3 +212,4 @@ export function About() {
     </div>
   );
 }
+

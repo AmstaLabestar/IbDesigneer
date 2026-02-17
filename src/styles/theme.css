@@ -9,6 +9,17 @@
   --color-brand-dark: #0F172A;
   --color-brand-text: #F1F5F9;
   --color-brand-text-secondary: #CBD5E1;
+
+  /* Site Theme Tokens (Light) */
+  --site-bg: #F8FAFC;
+  --site-bg-alt: #EEF2FF;
+  --site-surface: #FFFFFF;
+  --site-text: #111827;
+  --site-text-muted: #475569;
+  --site-primary: #1E3A8A;
+  --site-primary-accent: #3B82F6;
+  --site-secondary: #B91C1C;
+  --site-secondary-accent: #DC2626;
   
   --background: #ffffff;
   --foreground: oklch(0.145 0 0);
@@ -50,6 +61,16 @@
 }
 
 .dark {
+  --site-bg: #0F172A;
+  --site-bg-alt: #0A0F1E;
+  --site-surface: #111827;
+  --site-text: #F1F5F9;
+  --site-text-muted: #CBD5E1;
+  --site-primary: #1E3A8A;
+  --site-primary-accent: #3B82F6;
+  --site-secondary: #B91C1C;
+  --site-secondary-accent: #DC2626;
+
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.145 0 0);

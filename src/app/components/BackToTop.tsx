@@ -35,7 +35,7 @@ export function BackToTop() {
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
           onClick={scrollToTop}
-          className="fixed bottom-8 left-8 w-14 h-14 bg-gradient-to-br from-[#1E3A8A] to-[#3B82F6] rounded-full flex items-center justify-center shadow-2xl shadow-[#1E3A8A]/50 hover:shadow-[#1E3A8A]/70 transition-shadow z-50"
+          className="fixed bottom-8 left-8 w-14 h-14 bg-gradient-to-br from-[var(--site-primary)] to-[var(--site-primary-accent)] rounded-full flex items-center justify-center shadow-2xl shadow-[var(--site-primary)]/50 hover:shadow-[var(--site-primary)]/70 transition-shadow z-50"
         >
           <ArrowUp className="w-6 h-6" />
         </motion.button>
@@ -43,3 +43,4 @@ export function BackToTop() {
     </AnimatePresence>
   );
 }
+

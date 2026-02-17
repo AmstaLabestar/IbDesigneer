@@ -11,13 +11,13 @@ export function NotFound() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.5 }}
         >
-          <h1 className="text-9xl font-bold bg-gradient-to-r from-[#1E3A8A] via-[#3B82F6] to-[#B91C1C] bg-clip-text text-transparent mb-4">
+          <h1 className="text-9xl font-bold bg-gradient-to-r from-[var(--site-primary)] via-[var(--site-primary-accent)] to-[var(--site-secondary)] bg-clip-text text-transparent mb-4">
             404
           </h1>
           <h2 className="text-3xl md:text-4xl font-bold mb-4">
             Page non trouvée
           </h2>
-          <p className="text-xl text-[#CBD5E1] mb-8 max-w-md mx-auto">
+          <p className="text-xl text-[var(--site-text-muted)] mb-8 max-w-md mx-auto">
             Désolé, la page que vous recherchez n'existe pas ou a été déplacée.
           </p>
 
@@ -26,7 +26,7 @@ export function NotFound() {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="px-8 py-4 bg-gradient-to-r from-[#1E3A8A] to-[#3B82F6] rounded-full font-semibold flex items-center gap-2 shadow-lg shadow-[#1E3A8A]/50"
+                className="px-8 py-4 bg-gradient-to-r from-[var(--site-primary)] to-[var(--site-primary-accent)] rounded-full font-semibold flex items-center gap-2 shadow-lg shadow-[var(--site-primary)]/50"
               >
                 <Home className="w-5 h-5" />
                 Retour à l'accueil
@@ -36,7 +36,7 @@ export function NotFound() {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="px-8 py-4 bg-[#1E3A8A]/20 rounded-full font-semibold flex items-center gap-2 border border-[#1E3A8A]/30"
+                className="px-8 py-4 bg-[var(--site-primary)]/20 rounded-full font-semibold flex items-center gap-2 border border-[var(--site-primary)]/30"
               >
                 <ArrowLeft className="w-5 h-5" />
                 Voir les projets
@@ -56,9 +56,10 @@ export function NotFound() {
             repeat: Infinity,
             ease: "linear",
           }}
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[#1E3A8A]/10 rounded-full blur-3xl -z-10"
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[var(--site-primary)]/10 rounded-full blur-3xl -z-10"
         />
       </div>
     </div>
   );
 }
+

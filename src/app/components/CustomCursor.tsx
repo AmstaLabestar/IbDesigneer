@@ -37,7 +37,7 @@ export function CustomCursor() {
     <>
       {/* Main Cursor */}
       <motion.div
-        className="fixed top-0 left-0 w-4 h-4 rounded-full bg-gradient-to-br from-[#1E3A8A] to-[#B91C1C] pointer-events-none z-[9999] mix-blend-screen"
+        className="fixed top-0 left-0 w-4 h-4 rounded-full bg-gradient-to-br from-[var(--site-primary)] to-[var(--site-secondary)] pointer-events-none z-[9999] mix-blend-screen"
         animate={{
           x: mousePosition.x - 8,
           y: mousePosition.y - 8,
@@ -52,7 +52,7 @@ export function CustomCursor() {
       
       {/* Cursor Trail */}
       <motion.div
-        className="fixed top-0 left-0 w-8 h-8 rounded-full border-2 border-[#3B82F6]/50 pointer-events-none z-[9998]"
+        className="fixed top-0 left-0 w-8 h-8 rounded-full border-2 border-[var(--site-primary-accent)]/50 pointer-events-none z-[9998]"
         animate={{
           x: mousePosition.x - 16,
           y: mousePosition.y - 16,
@@ -67,3 +67,4 @@ export function CustomCursor() {
     </>
   );
 }
+

@@ -1,31 +1,30 @@
 import { Link } from "react-router";
 import { Github, Linkedin, Instagram, Mail } from "lucide-react";
+import { BrandLogo } from "../BrandLogo";
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="bg-[#0A0F1E] border-t border-[#1E3A8A]/20 mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Branding */}
+    <footer className="mt-20 border-t border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)]">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
           <div>
-            <h3 className="text-2xl font-bold bg-gradient-to-r from-[#1E3A8A] via-[#3B82F6] to-[#B91C1C] bg-clip-text text-transparent mb-4">
-              Portfolio
-            </h3>
-            <p className="text-[#CBD5E1] mb-4">
-              Designer graphique passionné créant des visuels qui marquent les esprits.
+            <Link to="/" className="mb-4 inline-flex" aria-label="Ib Design">
+              <BrandLogo className="h-16 w-auto max-w-[280px] object-contain shrink-0" />
+            </Link>
+            <p className="mb-4 text-[var(--site-text-muted)]">
+              Designer graphique passionne, creant des visuels qui marquent les esprits.
             </p>
           </div>
 
-          {/* Quick Links */}
           <div>
-            <h4 className="font-semibold mb-4">Navigation</h4>
+            <h4 className="mb-4 font-semibold">Navigation</h4>
             <ul className="space-y-2">
               <li>
                 <Link
                   to="/"
-                  className="text-[#CBD5E1] hover:text-[#F1F5F9] transition-colors"
+                  className="text-[var(--site-text-muted)] transition-colors hover:text-[var(--site-text)]"
                 >
                   Accueil
                 </Link>
@@ -33,7 +32,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/projects"
-                  className="text-[#CBD5E1] hover:text-[#F1F5F9] transition-colors"
+                  className="text-[var(--site-text-muted)] transition-colors hover:text-[var(--site-text)]"
                 >
                   Projets
                 </Link>
@@ -41,15 +40,15 @@ export function Footer() {
               <li>
                 <Link
                   to="/about"
-                  className="text-[#CBD5E1] hover:text-[#F1F5F9] transition-colors"
+                  className="text-[var(--site-text-muted)] transition-colors hover:text-[var(--site-text)]"
                 >
-                  À Propos
+                  A propos
                 </Link>
               </li>
               <li>
                 <Link
                   to="/contact"
-                  className="text-[#CBD5E1] hover:text-[#F1F5F9] transition-colors"
+                  className="text-[var(--site-text-muted)] transition-colors hover:text-[var(--site-text)]"
                 >
                   Contact
                 </Link>
@@ -57,7 +56,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/dashboard"
-                  className="text-[#CBD5E1]/50 hover:text-[#F1F5F9] transition-colors text-xs"
+                  className="text-xs text-[var(--site-text-muted)]/50 transition-colors hover:text-[var(--site-text)]"
                 >
                   Admin
                 </Link>
@@ -65,46 +64,57 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Social Media */}
           <div>
-            <h4 className="font-semibold mb-4">Suivez-moi</h4>
+            <h4 className="mb-4 font-semibold">Suivez-moi</h4>
             <div className="flex space-x-4">
               <a
                 href="https://github.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full bg-[#1E3A8A]/20 hover:bg-[#1E3A8A]/40 flex items-center justify-center transition-all duration-300 hover:scale-110"
+                aria-label="GitHub"
+                title="GitHub"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--site-primary)]/20 transition-all duration-300 hover:scale-110 hover:bg-[var(--site-primary)]/40"
               >
-                <Github className="w-5 h-5" />
+                <Github className="h-5 w-5" />
+                <span className="sr-only">GitHub</span>
               </a>
               <a
-                href="https://linkedin.com"
+                href="https://www.linkedin.com/in/ib-design-566246362?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=ios_app"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full bg-[#1E3A8A]/20 hover:bg-[#1E3A8A]/40 flex items-center justify-center transition-all duration-300 hover:scale-110"
+                aria-label="LinkedIn"
+                title="LinkedIn"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--site-primary)]/20 transition-all duration-300 hover:scale-110 hover:bg-[var(--site-primary)]/40"
               >
-                <Linkedin className="w-5 h-5" />
+                <Linkedin className="h-5 w-5" />
+                <span className="sr-only">LinkedIn</span>
               </a>
               <a
                 href="https://instagram.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full bg-[#1E3A8A]/20 hover:bg-[#1E3A8A]/40 flex items-center justify-center transition-all duration-300 hover:scale-110"
+                aria-label="Instagram"
+                title="Instagram"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--site-primary)]/20 transition-all duration-300 hover:scale-110 hover:bg-[var(--site-primary)]/40"
               >
-                <Instagram className="w-5 h-5" />
+                <Instagram className="h-5 w-5" />
+                <span className="sr-only">Instagram</span>
               </a>
               <a
-                href="mailto:contact@example.com"
-                className="w-10 h-10 rounded-full bg-[#1E3A8A]/20 hover:bg-[#1E3A8A]/40 flex items-center justify-center transition-all duration-300 hover:scale-110"
+                href="mailto:ibdesign5558@gmail.com"
+                aria-label="Envoyer un email"
+                title="Envoyer un email"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--site-primary)]/20 transition-all duration-300 hover:scale-110 hover:bg-[var(--site-primary)]/40"
               >
-                <Mail className="w-5 h-5" />
+                <Mail className="h-5 w-5" />
+                <span className="sr-only">Envoyer un email</span>
               </a>
             </div>
           </div>
         </div>
 
-        <div className="mt-8 pt-8 border-t border-[#1E3A8A]/20 text-center text-[#CBD5E1]">
-          <p>© {currentYear} Portfolio. Tous droits réservés.</p>
+        <div className="mt-8 border-t border-[var(--site-primary)]/20 pt-8 text-center text-[var(--site-text-muted)]">
+          <p>(c) {currentYear} Ib Design. Tous droits reserves.</p>
         </div>
       </div>
     </footer>

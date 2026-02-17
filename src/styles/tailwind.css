@@ -23,20 +23,20 @@ html {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0F172A;
+  background: var(--site-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(to bottom, #1E3A8A, #B91C1C);
+  background: linear-gradient(to bottom, var(--site-primary), var(--site-secondary));
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(to bottom, #3B82F6, #DC2626);
+  background: linear-gradient(to bottom, var(--site-primary-accent), var(--site-secondary-accent));
 }
 
 /* Selection Color */
 ::selection {
-  background-color: rgba(30, 58, 138, 0.3);
-  color: #F1F5F9;
+  background-color: color-mix(in srgb, var(--site-primary) 30%, transparent);
+  color: var(--site-text);
 }

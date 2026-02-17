@@ -1,275 +1,1134 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import {
   LayoutDashboard,
-  PlusCircle,
-  MessageSquare,
+  Loader2,
   LogOut,
-  Edit2,
+  MessageSquare,
+  Pencil,
+  PlusCircle,
   Trash2,
   Upload,
 } from "lucide-react";
+import { toast } from "sonner";
+import { listContactMessages, type ContactMessage } from "../lib/contactMessages";
+import {
+  createProject,
+  deleteProject,
+  listProjects,
+  updateProject,
+  type PortfolioProject,
+} from "../lib/projects";
+import { isSupabaseConfigured } from "../lib/supabase";
+import { useAuth } from "../context/AuthContext";
+
+const PROJECT_CATEGORIES = [
+  "Affiches publicitaires",
+  "Affiches evenementielles",
+  "Affiches hebdomadaires",
+  "Retouche photo",
+  "Divers",
+];
+
+const DASHBOARD_SECTIONS = [
+  { id: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { id: "add", icon: PlusCircle, label: "Ajouter projet" },
+  { id: "messages", icon: MessageSquare, label: "Messages" },
+] as const;
 
 export function Dashboard() {
-  const [activeSection, setActiveSection] = useState<"dashboard" | "add" | "messages">("dashboard");
-  const [showAddForm, setShowAddForm] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { isAdmin, isLoading, signOut, user } = useAuth();
+  const [activeSection, setActiveSection] = useState<
+    "dashboard" | "add" | "messages"
+  >("dashboard");
   const [formData, setFormData] = useState({
     title: "",
-    category: "",
+    category: PROJECT_CATEGORIES[0],
     description: "",
   });
+  const [projectImageFile, setProjectImageFile] = useState<File | null>(null);
+  const [projectImagePreviewUrl, setProjectImagePreviewUrl] = useState<string | null>(
+    null,
+  );
+  const [editingProject, setEditingProject] = useState<PortfolioProject | null>(
+    null,
+  );
+  const [projects, setProjects] = useState<PortfolioProject[]>([]);
+  const [isLoadingProjects, setIsLoadingProjects] = useState(false);
+  const [isSavingProject, setIsSavingProject] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
+  const [projectError, setProjectError] = useState<string | null>(null);
+  const [projectSuccess, setProjectSuccess] = useState<string | null>(null);
 
-  const mockProjects = [
-    { id: 1, title: "Campagne Publicitaire", category: "Affiches publicitaires", date: "15/02/2026" },
-    { id: 2, title: "Festival de Musique", category: "Affiches évènementielles", date: "12/02/2026" },
-    { id: 3, title: "Identité Visuelle", category: "Divers", date: "10/02/2026" },
-    { id: 4, title: "Retouche Portrait", category: "Retouche photo", date: "08/02/2026" },
-  ];
+  const [messages, setMessages] = useState<ContactMessage[]>([]);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
 
-  const mockMessages = [
-    { id: 1, name: "Jean Dupont", email: "jean@example.com", date: "17/02/2026", preview: "Bonjour, je suis intéressé par..." },
-    { id: 2, name: "Marie Martin", email: "marie@example.com", date: "16/02/2026", preview: "J'aimerais discuter d'un projet..." },
-    { id: 3, name: "Pierre Durand", email: "pierre@example.com", date: "15/02/2026", preview: "Pouvez-vous me donner plus d'infos..." },
-  ];
+  const loadProjects = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      return;
+    }
 
-  const handleSubmit = (e: React.FormEvent) => {
+    setIsLoadingProjects(true);
+    setProjectError(null);
+
+    try {
+      const data = await listProjects(100);
+      setProjects(data);
+    } catch (error) {
+      setProjectError(
+        error instanceof Error ? error.message : "Impossible de charger les projets.",
+      );
+    } finally {
+      setIsLoadingProjects(false);
+    }
+  }, []);
+
+  const loadMessages = useCallback(async () => {
+    setIsLoadingMessages(true);
+    setMessagesError(null);
+
+    try {
+      const data = await listContactMessages(100);
+      setMessages(data);
+    } catch (error) {
+      setMessagesError(
+        error instanceof Error
+          ? error.message
+          : "Impossible de charger les messages.",
+      );
+    } finally {
+      setIsLoadingMessages(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSection === "messages") {
+      void loadMessages();
+    }
+  }, [activeSection, loadMessages]);
+
+  useEffect(() => {
+    if (activeSection === "dashboard") {
+      void loadProjects();
+    }
+  }, [activeSection, loadProjects]);
+
+  useEffect(() => {
+    if (!projectImageFile) {
+      setProjectImagePreviewUrl(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(projectImageFile);
+    setProjectImagePreviewUrl(objectUrl);
+
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [projectImageFile]);
+
+  const mappedMessages = useMemo(
+    () =>
+      messages.map((message) => ({
+        id: message.id,
+        name: message.name,
+        email: message.email,
+        date: new Date(message.created_at).toLocaleString("fr-FR"),
+        preview:
+          message.message.length > 96
+            ? `${message.message.slice(0, 96)}...`
+            : message.message,
+      })),
+    [messages],
+  );
+
+  const projectsWithDisplayDate = useMemo(
+    () =>
+      projects.map((project) => ({
+        ...project,
+        displayTitle: (project.title ?? "").trim() || "Projet sans titre",
+        displayDate: new Date(project.created_at).toLocaleDateString("fr-FR"),
+      })),
+    [projects],
+  );
+
+  const resetProjectForm = useCallback(() => {
+    setFormData({
+      title: "",
+      category: PROJECT_CATEGORIES[0],
+      description: "",
+    });
+    setProjectImageFile(null);
+    setEditingProject(null);
+  }, []);
+
+  const openCreateProjectSection = useCallback(() => {
+    resetProjectForm();
+    setProjectError(null);
+    setProjectSuccess(null);
+    setActiveSection("add");
+  }, [resetProjectForm]);
+
+  const startProjectUpdate = useCallback((project: PortfolioProject) => {
+    setEditingProject(project);
+    setFormData({
+      title: project.title ?? "",
+      category: project.category,
+      description: project.description ?? "",
+    });
+    setProjectImageFile(null);
+    setProjectError(null);
+    setProjectSuccess(null);
+    setActiveSection("add");
+  }, []);
+
+  const cancelProjectUpdate = useCallback(() => {
+    resetProjectForm();
+    setProjectError(null);
+    setProjectSuccess(null);
+  }, [resetProjectForm]);
+
+  const handleProjectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("New project:", formData);
-    alert("Projet ajouté avec succès !");
-    setFormData({ title: "", category: "", description: "" });
-    setShowAddForm(false);
+
+    setProjectError(null);
+    setProjectSuccess(null);
+
+    const isUpdating = Boolean(editingProject);
+
+    if (!isSupabaseConfigured) {
+      setProjectError(
+        "Supabase n'est pas configure. Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans .env.",
+      );
+      return;
+    }
+
+    if (!isUpdating && !projectImageFile) {
+      setProjectError("Selectionnez une image avant de publier le projet.");
+      return;
+    }
+
+    setIsSavingProject(true);
+
+    try {
+      if (isUpdating && editingProject) {
+        await updateProject({
+          id: editingProject.id,
+          title: formData.title,
+          category: formData.category,
+          description: formData.description,
+          imageFile: projectImageFile,
+          currentImagePath: editingProject.image_path,
+          currentImageUrl: editingProject.image_url,
+        });
+        setProjectSuccess("Projet mis a jour avec succes.");
+        toast.success("Projet mis a jour avec succes.");
+      } else if (projectImageFile) {
+        await createProject({
+          title: formData.title,
+          category: formData.category,
+          description: formData.description,
+          imageFile: projectImageFile,
+        });
+        setProjectSuccess("Projet publie avec succes.");
+      }
+
+      resetProjectForm();
+      await loadProjects();
+      setActiveSection("dashboard");
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Impossible d'enregistrer le projet.";
+      setProjectError(
+        errorMessage,
+      );
+      if (isUpdating) {
+        toast.error(errorMessage);
+      }
+    } finally {
+      setIsSavingProject(false);
+    }
   };
 
+  const handleProjectImageChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0] ?? null;
+
+    if (!file) {
+      setProjectImageFile(null);
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setProjectError("Le fichier est trop lourd. Taille maximum: 10MB.");
+      e.target.value = "";
+      return;
+    }
+
+    setProjectError(null);
+    setProjectImageFile(file);
+  };
+
+  const handleDeleteProject = async (project: PortfolioProject) => {
+    const projectTitle = (project.title ?? "").trim() || "Projet sans titre";
+
+    if (!window.confirm(`Supprimer le projet "${projectTitle}" ?`)) {
+      return;
+    }
+
+    setDeletingProjectId(project.id);
+    setProjectError(null);
+    setProjectSuccess(null);
+
+    try {
+      await deleteProject({
+        id: project.id,
+        image_path: project.image_path,
+      });
+      setProjects((prev) => prev.filter((item) => item.id !== project.id));
+      setProjectSuccess("Projet supprime avec succes.");
+      toast.success("Projet supprime avec succes.");
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Impossible de supprimer le projet.";
+      setProjectError(
+        errorMessage,
+      );
+      toast.error(errorMessage);
+    } finally {
+      setDeletingProjectId(null);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (isSigningOut) {
+      return;
+    }
+
+    setIsSigningOut(true);
+    setProjectError(null);
+    setProjectSuccess(null);
+
+    try {
+      await signOut();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setProjectError(
+        error instanceof Error ? error.message : "Impossible de se deconnecter.",
+      );
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center px-4 text-center text-[var(--site-text-muted)]">
+        Verification de la session...
+      </div>
+    );
+  }
+
+  if (!user || !isAdmin) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          from: `${location.pathname}${location.search}`,
+          reason: "unauthorized_email",
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="pt-20 min-h-screen bg-[#0F172A]">
-      <div className="flex h-[calc(100vh-5rem)]">
-        {/* Sidebar */}
+    <div className="min-h-screen bg-[var(--site-bg)] pt-20">
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-24 md:hidden">
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] p-4"
+        >
+          <p className="text-xs uppercase tracking-[0.18em] text-[var(--site-text-muted)]">
+            Espace admin
+          </p>
+          <div className="mt-2 flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold">Dashboard</h1>
+              <p className="mt-1 text-sm text-[var(--site-text-muted)]">
+                Gere tes projets et messages depuis mobile.
+              </p>
+            </div>
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              onClick={() => void handleSignOut()}
+              disabled={isSigningOut}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--site-secondary)]/25 bg-[var(--site-secondary)]/10 text-[var(--site-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
+              aria-label={isSigningOut ? "Deconnexion en cours" : "Se deconnecter"}
+            >
+              {isSigningOut ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <LogOut className="h-5 w-5" />
+              )}
+            </motion.button>
+          </div>
+        </motion.section>
+
+        <motion.nav
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="grid grid-cols-3 gap-2"
+        >
+          {DASHBOARD_SECTIONS.map((item) => (
+            <motion.button
+              key={item.id}
+              whileTap={{ scale: 0.98 }}
+              onClick={() =>
+                item.id === "add"
+                  ? openCreateProjectSection()
+                  : setActiveSection(item.id)
+              }
+              className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center text-[11px] font-medium transition-colors ${
+                activeSection === item.id
+                  ? "border-[var(--site-primary)]/30 bg-gradient-to-r from-[var(--site-primary)]/30 to-[var(--site-primary-accent)]/25 text-[var(--site-text)]"
+                  : "border-[var(--site-primary)]/15 bg-[var(--site-bg-alt)] text-[var(--site-text-muted)]"
+              }`}
+            >
+              <item.icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </motion.button>
+          ))}
+        </motion.nav>
+
+        {activeSection === "dashboard" && (
+          <motion.section
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold">Mes Projets</h2>
+              <motion.button
+                whileTap={{ scale: 0.96 }}
+                onClick={openCreateProjectSection}
+                className="flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--site-secondary)] to-[var(--site-secondary-accent)] px-4 text-sm font-semibold"
+              >
+                <PlusCircle className="h-4 w-4" />
+                Ajouter
+              </motion.button>
+            </div>
+
+            {!isSupabaseConfigured && (
+              <p className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] px-3 py-2 text-sm text-[var(--site-text-muted)]">
+                Configurez Supabase dans `.env` pour gerer les projets.
+              </p>
+            )}
+
+            {projectError && (
+              <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                {projectError}
+              </p>
+            )}
+
+            {projectSuccess && (
+              <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+                {projectSuccess}
+              </p>
+            )}
+
+            {isLoadingProjects && (
+              <p className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] px-3 py-4 text-center text-sm text-[var(--site-text-muted)]">
+                Chargement des projets...
+              </p>
+            )}
+
+            {!isLoadingProjects && projectsWithDisplayDate.length === 0 && (
+              <p className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] px-3 py-4 text-center text-sm text-[var(--site-text-muted)]">
+                Aucun projet pour le moment.
+              </p>
+            )}
+
+            {!isLoadingProjects && projectsWithDisplayDate.length > 0 && (
+              <div className="space-y-3">
+                {projectsWithDisplayDate.map((project) => (
+                  <motion.article
+                    key={project.id}
+                    whileTap={{ scale: 0.99 }}
+                    className="rounded-2xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] p-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <img
+                        src={project.image_url}
+                        alt={project.displayTitle}
+                        className="h-16 w-16 rounded-xl border border-[var(--site-primary)]/20 object-cover"
+                        loading="lazy"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="line-clamp-2 text-base font-semibold">
+                          {project.displayTitle}
+                        </h3>
+                        <p className="mt-1 text-xs text-[var(--site-text-muted)]">
+                          Categorie: {project.category}
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--site-text-muted)]">
+                          Date: {project.displayDate}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-end gap-2">
+                      <motion.button
+                        whileTap={{ scale: 0.92 }}
+                        onClick={() => startProjectUpdate(project)}
+                        className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--site-primary)]/25 px-3 text-sm text-[var(--site-text-muted)] transition-colors hover:bg-[var(--site-primary)]/15"
+                        aria-label={`Mettre a jour ${project.displayTitle}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                        Mettre a jour
+                      </motion.button>
+                      <motion.button
+                        whileTap={{ scale: 0.92 }}
+                        disabled={deletingProjectId === project.id}
+                        onClick={() => void handleDeleteProject(project)}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-[var(--site-secondary)]/20 transition-colors hover:bg-[var(--site-secondary)]/35 disabled:cursor-not-allowed disabled:opacity-50"
+                        aria-label={`Supprimer ${project.displayTitle}`}
+                      >
+                        {deletingProjectId === project.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </motion.button>
+                    </div>
+                  </motion.article>
+                ))}
+              </div>
+            )}
+          </motion.section>
+        )}
+
+        {activeSection === "add" && (
+          <motion.section
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-2xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] p-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold">
+                {editingProject ? "Mettre a jour le Projet" : "Ajouter un Projet"}
+              </h2>
+              {editingProject && (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={cancelProjectUpdate}
+                  className="min-h-11 rounded-xl border border-[var(--site-primary)]/25 px-4 text-sm text-[var(--site-text-muted)]"
+                >
+                  Annuler
+                </motion.button>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-[var(--site-text-muted)]">
+              Le titre et la description sont optionnels.
+            </p>
+
+            <form onSubmit={handleProjectSubmit} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-2 block text-sm">Titre du projet</label>
+                <input
+                  type="text"
+                  value={formData.title}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  className="min-h-11 w-full rounded-xl border border-[var(--site-primary)]/30 bg-[var(--site-bg)] px-4 py-3 transition-colors focus:border-[var(--site-primary-accent)] focus:outline-none"
+                  placeholder="Optionnel (ex: Campagne Publicitaire 2026)"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm">Categorie</label>
+                <select
+                  value={formData.category}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, category: e.target.value }))
+                  }
+                  required
+                  className="min-h-11 w-full rounded-xl border border-[var(--site-primary)]/30 bg-[var(--site-bg)] px-4 py-3 transition-colors focus:border-[var(--site-primary-accent)] focus:outline-none"
+                >
+                  {PROJECT_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm">Description</label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, description: e.target.value }))
+                  }
+                  rows={5}
+                  className="w-full resize-none rounded-xl border border-[var(--site-primary)]/30 bg-[var(--site-bg)] px-4 py-3 transition-colors focus:border-[var(--site-primary-accent)] focus:outline-none"
+                  placeholder="Optionnel"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm">Image du projet</label>
+                <label
+                  htmlFor="project-image-mobile"
+                  className="block cursor-pointer rounded-xl border-2 border-dashed border-[var(--site-primary)]/30 p-6 text-center transition-colors hover:border-[var(--site-primary)]/50"
+                >
+                  <Upload className="mx-auto mb-3 h-10 w-10 text-[var(--site-text-muted)]" />
+                  <p className="mb-1 text-sm text-[var(--site-text-muted)]">
+                    {editingProject
+                      ? "Cliquez pour remplacer l'image actuelle"
+                      : "Cliquez pour selectionner une image"}
+                  </p>
+                  <p className="text-xs text-[var(--site-text-muted)]/70">
+                    PNG, JPG, WEBP jusqu'a 10MB
+                  </p>
+                  {projectImageFile && (
+                    <p className="mt-2 text-xs text-[var(--site-primary-accent)]">
+                      {projectImageFile.name}
+                    </p>
+                  )}
+                  {editingProject && !projectImageFile && (
+                    <p className="mt-2 text-xs text-[var(--site-text-muted)]">
+                      Aucune nouvelle image: image actuelle conservee.
+                    </p>
+                  )}
+                </label>
+                <input
+                  id="project-image-mobile"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleProjectImageChange}
+                  className="sr-only"
+                />
+              </div>
+
+              {editingProject && (
+                <p className="text-xs text-[var(--site-text-muted)]">
+                  Laissez l'image vide pour garder l'image existante.
+                </p>
+              )}
+
+              {editingProject && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg)]/60 p-3">
+                    <p className="mb-2 text-xs uppercase tracking-[0.12em] text-[var(--site-text-muted)]">
+                      Image actuelle
+                    </p>
+                    <img
+                      src={editingProject.image_url}
+                      alt={(editingProject.title ?? "").trim() || "Projet sans titre"}
+                      className="h-32 w-full rounded-lg object-cover"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg)]/60 p-3">
+                    <p className="mb-2 text-xs uppercase tracking-[0.12em] text-[var(--site-text-muted)]">
+                      Nouvelle image
+                    </p>
+                    {projectImagePreviewUrl ? (
+                      <img
+                        src={projectImagePreviewUrl}
+                        alt="Nouvelle image selectionnee"
+                        className="h-32 w-full rounded-lg object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-[var(--site-primary)]/25 px-3 text-center text-xs text-[var(--site-text-muted)]">
+                        Aucune nouvelle image selectionnee.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {!isSupabaseConfigured && (
+                <p className="text-sm text-[var(--site-text-muted)]">
+                  Activez Supabase dans `.env` avant de publier des projets.
+                </p>
+              )}
+
+              {projectError && <p className="text-sm text-red-400">{projectError}</p>}
+              {projectSuccess && <p className="text-sm text-emerald-400">{projectSuccess}</p>}
+
+              <motion.button
+                type="submit"
+                whileTap={{ scale: 0.98 }}
+                disabled={isSavingProject || !isSupabaseConfigured}
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[var(--site-secondary)] to-[var(--site-secondary-accent)] py-3 font-semibold shadow-lg shadow-[var(--site-secondary)]/40 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSavingProject && <Loader2 className="h-5 w-5 animate-spin" />}
+                {isSavingProject
+                  ? editingProject
+                    ? "Mise a jour en cours..."
+                    : "Publication en cours..."
+                  : editingProject
+                    ? "Mettre a jour le projet"
+                    : "Publier le projet"}
+              </motion.button>
+            </form>
+          </motion.section>
+        )}
+
+        {activeSection === "messages" && (
+          <motion.section
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold">Messages</h2>
+              <motion.button
+                whileTap={{ scale: 0.96 }}
+                onClick={() => void loadMessages()}
+                className="min-h-11 rounded-xl border border-[var(--site-primary)]/30 bg-[var(--site-primary)]/15 px-4 text-sm"
+              >
+                Rafraichir
+              </motion.button>
+            </div>
+
+            {isLoadingMessages && (
+              <p className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] px-3 py-4 text-center text-sm text-[var(--site-text-muted)]">
+                Chargement des messages...
+              </p>
+            )}
+
+            {messagesError && (
+              <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                {messagesError}
+              </p>
+            )}
+
+            {!isLoadingMessages && !messagesError && mappedMessages.length === 0 && (
+              <p className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] px-3 py-4 text-center text-sm text-[var(--site-text-muted)]">
+                Aucun message pour le moment.
+              </p>
+            )}
+
+            <div className="space-y-3">
+              {mappedMessages.map((message) => (
+                <motion.article
+                  key={message.id}
+                  whileTap={{ scale: 0.99 }}
+                  className="rounded-2xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-semibold">{message.name}</h3>
+                      <p className="truncate text-sm text-[var(--site-text-muted)]">
+                        {message.email}
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-[var(--site-text-muted)]">
+                      {message.date}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-sm text-[var(--site-text-muted)]">
+                    {message.preview}
+                  </p>
+                </motion.article>
+              ))}
+            </div>
+          </motion.section>
+        )}
+      </div>
+
+      <div className="hidden h-[calc(100vh-5rem)] md:flex">
         <motion.aside
           initial={{ x: -300 }}
           animate={{ x: 0 }}
-          className="w-64 bg-[#0A0F1E] border-r border-[#1E3A8A]/20 p-6"
+          className="w-64 border-r border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] p-6"
         >
           <div className="mb-8">
-            <h2 className="text-2xl font-bold bg-gradient-to-r from-[#1E3A8A] to-[#B91C1C] bg-clip-text text-transparent">
+            <h2 className="bg-gradient-to-r from-[var(--site-primary)] to-[var(--site-secondary)] bg-clip-text text-2xl font-bold text-transparent">
               Admin Panel
             </h2>
           </div>
 
           <nav className="space-y-2">
-            {[
-              { id: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
-              { id: "add", icon: PlusCircle, label: "Ajouter projet" },
-              { id: "messages", icon: MessageSquare, label: "Messages" },
-            ].map((item) => (
+            {DASHBOARD_SECTIONS.map((item) => (
               <motion.button
                 key={item.id}
                 whileHover={{ x: 5 }}
-                onClick={() => setActiveSection(item.id as any)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 ${
+                onClick={() =>
+                  item.id === "add"
+                    ? openCreateProjectSection()
+                    : setActiveSection(item.id)
+                }
+                className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 transition-all duration-300 ${
                   activeSection === item.id
-                    ? "bg-gradient-to-r from-[#1E3A8A] to-[#3B82F6] text-white"
-                    : "text-[#CBD5E1] hover:bg-[#1E3A8A]/20"
+                    ? "bg-gradient-to-r from-[var(--site-primary)] to-[var(--site-primary-accent)] text-white"
+                    : "text-[var(--site-text-muted)] hover:bg-[var(--site-primary)]/20"
                 }`}
               >
-                <item.icon className="w-5 h-5" />
+                <item.icon className="h-5 w-5" />
                 {item.label}
               </motion.button>
             ))}
 
             <motion.button
               whileHover={{ x: 5 }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[#B91C1C] hover:bg-[#B91C1C]/10 transition-all duration-300 mt-8"
+              onClick={() => void handleSignOut()}
+              disabled={isSigningOut}
+              className="mt-8 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-[var(--site-secondary)] transition-all duration-300 hover:bg-[var(--site-secondary)]/10"
             >
-              <LogOut className="w-5 h-5" />
-              Déconnexion
+              {isSigningOut ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <LogOut className="h-5 w-5" />
+              )}
+              {isSigningOut ? "Deconnexion..." : "Deconnexion"}
             </motion.button>
           </nav>
         </motion.aside>
 
-        {/* Main Content */}
         <main className="flex-1 overflow-auto p-8">
-          {/* Dashboard Section */}
           {activeSection === "dashboard" && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <div className="flex justify-between items-center mb-8">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+              <div className="mb-8 flex items-center justify-between">
                 <h1 className="text-3xl font-bold">Mes Projets</h1>
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => {
-                    setActiveSection("add");
-                    setShowAddForm(true);
-                  }}
-                  className="px-6 py-3 bg-gradient-to-r from-[#B91C1C] to-[#DC2626] rounded-xl font-semibold flex items-center gap-2"
+                  onClick={openCreateProjectSection}
+                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--site-secondary)] to-[var(--site-secondary-accent)] px-6 py-3 font-semibold"
                 >
-                  <PlusCircle className="w-5 h-5" />
+                  <PlusCircle className="h-5 w-5" />
                   Ajouter un projet
                 </motion.button>
               </div>
 
-              {/* Projects Table */}
-              <div className="bg-[#0A0F1E] rounded-2xl border border-[#1E3A8A]/20 overflow-hidden">
+              {!isSupabaseConfigured && (
+                <p className="mb-4 text-sm text-[var(--site-text-muted)]">
+                  Configurez Supabase dans `.env` pour gerer les projets.
+                </p>
+              )}
+
+              {projectError && <p className="mb-4 text-red-400">{projectError}</p>}
+              {projectSuccess && (
+                <p className="mb-4 text-emerald-400">{projectSuccess}</p>
+              )}
+
+              <div className="overflow-hidden rounded-2xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)]">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-[#1E3A8A]/20">
-                      <th className="text-left p-4 text-[#CBD5E1]">Titre</th>
-                      <th className="text-left p-4 text-[#CBD5E1]">Catégorie</th>
-                      <th className="text-left p-4 text-[#CBD5E1]">Date</th>
-                      <th className="text-right p-4 text-[#CBD5E1]">Actions</th>
+                    <tr className="border-b border-[var(--site-primary)]/20">
+                      <th className="p-4 text-left text-[var(--site-text-muted)]">Image</th>
+                      <th className="p-4 text-left text-[var(--site-text-muted)]">Categorie</th>
+                      <th className="p-4 text-left text-[var(--site-text-muted)]">Date</th>
+                      <th className="p-4 text-right text-[var(--site-text-muted)]">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {mockProjects.map((project) => (
-                      <motion.tr
-                        key={project.id}
-                        whileHover={{ backgroundColor: "rgba(30, 58, 138, 0.1)" }}
-                        className="border-b border-[#1E3A8A]/10"
-                      >
-                        <td className="p-4 font-semibold">{project.title}</td>
-                        <td className="p-4 text-[#CBD5E1]">{project.category}</td>
-                        <td className="p-4 text-[#CBD5E1]">{project.date}</td>
-                        <td className="p-4">
-                          <div className="flex justify-end gap-2">
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              className="p-2 rounded-lg bg-[#1E3A8A]/20 hover:bg-[#1E3A8A]/40 transition-colors"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </motion.button>
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              className="p-2 rounded-lg bg-[#B91C1C]/20 hover:bg-[#B91C1C]/40 transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </motion.button>
-                          </div>
+                    {isLoadingProjects && (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="p-6 text-center text-[var(--site-text-muted)]"
+                        >
+                          Chargement des projets...
                         </td>
-                      </motion.tr>
-                    ))}
+                      </tr>
+                    )}
+
+                    {!isLoadingProjects && projectsWithDisplayDate.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="p-6 text-center text-[var(--site-text-muted)]"
+                        >
+                          Aucun projet pour le moment.
+                        </td>
+                      </tr>
+                    )}
+
+                    {!isLoadingProjects &&
+                      projectsWithDisplayDate.map((project) => (
+                        <motion.tr
+                          key={project.id}
+                          whileHover={{ backgroundColor: "rgba(30, 58, 138, 0.1)" }}
+                          className="border-b border-[var(--site-primary)]/10"
+                        >
+                          <td className="p-4">
+                            <img
+                              src={project.image_url}
+                              alt={project.displayTitle}
+                              className="h-14 w-14 rounded-lg border border-[var(--site-primary)]/20 object-cover"
+                              loading="lazy"
+                            />
+                          </td>
+                          <td className="p-4 text-[var(--site-text-muted)]">
+                            <p className="font-medium">{project.category}</p>
+                            <p className="text-xs">{project.displayTitle}</p>
+                          </td>
+                          <td className="p-4 text-[var(--site-text-muted)]">
+                            {project.displayDate}
+                          </td>
+                          <td className="p-4">
+                            <div className="flex justify-end gap-2">
+                              <motion.button
+                                whileHover={{ scale: 1.1 }}
+                                whileTap={{ scale: 0.9 }}
+                                onClick={() => startProjectUpdate(project)}
+                                className="rounded-lg border border-[var(--site-primary)]/25 p-2 text-[var(--site-text-muted)] transition-colors hover:bg-[var(--site-primary)]/15"
+                                aria-label={`Mettre a jour ${project.displayTitle}`}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </motion.button>
+                              <motion.button
+                                whileHover={{ scale: 1.1 }}
+                                whileTap={{ scale: 0.9 }}
+                                disabled={deletingProjectId === project.id}
+                                onClick={() => void handleDeleteProject(project)}
+                                className="rounded-lg bg-[var(--site-secondary)]/20 p-2 transition-colors hover:bg-[var(--site-secondary)]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                aria-label={`Supprimer ${project.displayTitle}`}
+                              >
+                                {deletingProjectId === project.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-4 w-4" />
+                                )}
+                              </motion.button>
+                            </div>
+                          </td>
+                        </motion.tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
             </motion.div>
           )}
 
-          {/* Add Project Section */}
           {activeSection === "add" && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <h1 className="text-3xl font-bold mb-8">Ajouter un Projet</h1>
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+              <div className="mb-4 flex items-center justify-between gap-4">
+                <h1 className="text-3xl font-bold">
+                  {editingProject ? "Mettre a jour un Projet" : "Ajouter un Projet"}
+                </h1>
+                {editingProject && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={cancelProjectUpdate}
+                    className="rounded-xl border border-[var(--site-primary)]/25 px-4 py-2 text-sm text-[var(--site-text-muted)] transition-colors hover:bg-[var(--site-primary)]/15"
+                  >
+                    Annuler la mise a jour
+                  </motion.button>
+                )}
+              </div>
+              <p className="mb-8 text-sm text-[var(--site-text-muted)]">
+                Le titre et la description sont optionnels.
+              </p>
 
               <form
-                onSubmit={handleSubmit}
-                className="max-w-2xl bg-[#0A0F1E] rounded-2xl border border-[#1E3A8A]/20 p-8 space-y-6"
+                onSubmit={handleProjectSubmit}
+                className="max-w-2xl space-y-6 rounded-2xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] p-8"
               >
-                {/* Title */}
                 <div>
-                  <label className="block mb-2">Titre du projet</label>
+                  <label className="mb-2 block">Titre du projet</label>
                   <input
                     type="text"
                     value={formData.title}
                     onChange={(e) =>
-                      setFormData({ ...formData, title: e.target.value })
+                      setFormData((prev) => ({ ...prev, title: e.target.value }))
                     }
-                    required
-                    className="w-full px-4 py-3 bg-[#0F172A] border border-[#1E3A8A]/30 rounded-xl focus:outline-none focus:border-[#3B82F6] transition-colors"
-                    placeholder="Ex: Campagne Publicitaire 2026"
+                    className="w-full rounded-xl border border-[var(--site-primary)]/30 bg-[var(--site-bg)] px-4 py-3 transition-colors focus:border-[var(--site-primary-accent)] focus:outline-none"
+                    placeholder="Optionnel (ex: Campagne Publicitaire 2026)"
                   />
                 </div>
 
-                {/* Category */}
                 <div>
-                  <label className="block mb-2">Catégorie</label>
+                  <label className="mb-2 block">Categorie</label>
                   <select
                     value={formData.category}
                     onChange={(e) =>
-                      setFormData({ ...formData, category: e.target.value })
+                      setFormData((prev) => ({ ...prev, category: e.target.value }))
                     }
                     required
-                    className="w-full px-4 py-3 bg-[#0F172A] border border-[#1E3A8A]/30 rounded-xl focus:outline-none focus:border-[#3B82F6] transition-colors"
+                    className="w-full rounded-xl border border-[var(--site-primary)]/30 bg-[var(--site-bg)] px-4 py-3 transition-colors focus:border-[var(--site-primary-accent)] focus:outline-none"
                   >
-                    <option value="">Sélectionner une catégorie</option>
-                    <option value="Affiches publicitaires">Affiches publicitaires</option>
-                    <option value="Affiches évènementielles">Affiches évènementielles</option>
-                    <option value="Affiches hebdomadaires">Affiches hebdomadaires</option>
-                    <option value="Retouche photo">Retouche photo</option>
-                    <option value="Divers">Divers</option>
+                    {PROJECT_CATEGORIES.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
-                {/* Description */}
                 <div>
-                  <label className="block mb-2">Description</label>
+                  <label className="mb-2 block">Description</label>
                   <textarea
                     value={formData.description}
                     onChange={(e) =>
-                      setFormData({ ...formData, description: e.target.value })
+                      setFormData((prev) => ({ ...prev, description: e.target.value }))
                     }
-                    required
                     rows={5}
-                    className="w-full px-4 py-3 bg-[#0F172A] border border-[#1E3A8A]/30 rounded-xl focus:outline-none focus:border-[#3B82F6] transition-colors resize-none"
-                    placeholder="Décrivez votre projet..."
+                    className="w-full resize-none rounded-xl border border-[var(--site-primary)]/30 bg-[var(--site-bg)] px-4 py-3 transition-colors focus:border-[var(--site-primary-accent)] focus:outline-none"
+                    placeholder="Optionnel"
                   />
                 </div>
 
-                {/* Image Upload */}
                 <div>
-                  <label className="block mb-2">Image du projet</label>
-                  <div className="border-2 border-dashed border-[#1E3A8A]/30 rounded-xl p-8 text-center hover:border-[#1E3A8A]/50 transition-colors cursor-pointer">
-                    <Upload className="w-12 h-12 mx-auto mb-4 text-[#CBD5E1]" />
-                    <p className="text-[#CBD5E1] mb-2">
-                      Glissez-déposez une image ou cliquez pour parcourir
+                  <label className="mb-2 block">Image du projet</label>
+                  <label
+                    htmlFor="project-image"
+                    className="block cursor-pointer rounded-xl border-2 border-dashed border-[var(--site-primary)]/30 p-8 text-center transition-colors hover:border-[var(--site-primary)]/50"
+                  >
+                    <Upload className="mx-auto mb-4 h-12 w-12 text-[var(--site-text-muted)]" />
+                    <p className="mb-2 text-[var(--site-text-muted)]">
+                      {editingProject
+                        ? "Cliquez pour remplacer l'image actuelle"
+                        : "Cliquez pour selectionner une image"}
                     </p>
-                    <p className="text-sm text-[#CBD5E1]/60">
-                      PNG, JPG jusqu'à 10MB
+                    <p className="text-sm text-[var(--site-text-muted)]/60">
+                      PNG, JPG, WEBP jusqu'a 10MB
                     </p>
-                    <input type="file" className="hidden" accept="image/*" />
-                  </div>
+                    {projectImageFile && (
+                      <p className="mt-3 text-sm text-[var(--site-primary-accent)]">
+                        {projectImageFile.name}
+                      </p>
+                    )}
+                    {editingProject && !projectImageFile && (
+                      <p className="mt-3 text-sm text-[var(--site-text-muted)]">
+                        Aucune nouvelle image: image actuelle conservee.
+                      </p>
+                    )}
+                  </label>
+                  <input
+                    id="project-image"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleProjectImageChange}
+                    className="sr-only"
+                  />
                 </div>
 
-                {/* Submit Button */}
+                {editingProject && (
+                  <p className="text-xs text-[var(--site-text-muted)]">
+                    Laissez l'image vide pour garder l'image existante.
+                  </p>
+                )}
+
+                {editingProject && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg)]/60 p-3">
+                      <p className="mb-2 text-xs uppercase tracking-[0.12em] text-[var(--site-text-muted)]">
+                        Image actuelle
+                      </p>
+                      <img
+                        src={editingProject.image_url}
+                        alt={(editingProject.title ?? "").trim() || "Projet sans titre"}
+                        className="h-40 w-full rounded-lg object-cover"
+                      />
+                    </div>
+                    <div className="rounded-xl border border-[var(--site-primary)]/20 bg-[var(--site-bg)]/60 p-3">
+                      <p className="mb-2 text-xs uppercase tracking-[0.12em] text-[var(--site-text-muted)]">
+                        Nouvelle image
+                      </p>
+                      {projectImagePreviewUrl ? (
+                        <img
+                          src={projectImagePreviewUrl}
+                          alt="Nouvelle image selectionnee"
+                          className="h-40 w-full rounded-lg object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-[var(--site-primary)]/25 px-3 text-center text-xs text-[var(--site-text-muted)]">
+                          Aucune nouvelle image selectionnee.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {!isSupabaseConfigured && (
+                  <p className="text-sm text-[var(--site-text-muted)]">
+                    Activez Supabase dans `.env` avant de publier des projets.
+                  </p>
+                )}
+
+                {projectError && <p className="text-sm text-red-400">{projectError}</p>}
+                {projectSuccess && (
+                  <p className="text-sm text-emerald-400">{projectSuccess}</p>
+                )}
+
                 <motion.button
                   type="submit"
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  className="w-full py-4 bg-gradient-to-r from-[#B91C1C] to-[#DC2626] rounded-xl font-semibold shadow-lg shadow-[#B91C1C]/50"
+                  disabled={isSavingProject || !isSupabaseConfigured}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[var(--site-secondary)] to-[var(--site-secondary-accent)] py-4 font-semibold shadow-lg shadow-[var(--site-secondary)]/50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Publier le projet
+                  {isSavingProject && <Loader2 className="h-5 w-5 animate-spin" />}
+                  {isSavingProject
+                    ? editingProject
+                      ? "Mise a jour en cours..."
+                      : "Publication en cours..."
+                    : editingProject
+                      ? "Mettre a jour le projet"
+                      : "Publier le projet"}
                 </motion.button>
               </form>
             </motion.div>
           )}
 
-          {/* Messages Section */}
           {activeSection === "messages" && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <h1 className="text-3xl font-bold mb-8">Messages</h1>
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+              <div className="mb-8 flex items-center justify-between">
+                <h1 className="text-3xl font-bold">Messages</h1>
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => void loadMessages()}
+                  className="rounded-xl border border-[var(--site-primary)]/30 bg-[var(--site-primary)]/15 px-4 py-2 text-sm"
+                >
+                  Rafraichir
+                </motion.button>
+              </div>
+
+              {isLoadingMessages && (
+                <p className="text-[var(--site-text-muted)]">Chargement des messages...</p>
+              )}
+
+              {messagesError && <p className="text-red-400">{messagesError}</p>}
+
+              {!isLoadingMessages && !messagesError && mappedMessages.length === 0 && (
+                <p className="text-[var(--site-text-muted)]">
+                  Aucun message pour le moment.
+                </p>
+              )}
 
               <div className="space-y-4">
-                {mockMessages.map((message) => (
+                {mappedMessages.map((message) => (
                   <motion.div
                     key={message.id}
                     whileHover={{ x: 5 }}
-                    className="bg-[#0A0F1E] rounded-2xl border border-[#1E3A8A]/20 p-6 cursor-pointer hover:border-[#1E3A8A]/40 transition-all"
+                    className="cursor-pointer rounded-2xl border border-[var(--site-primary)]/20 bg-[var(--site-bg-alt)] p-6 transition-all hover:border-[var(--site-primary)]/40"
                   >
-                    <div className="flex justify-between items-start mb-2">
+                    <div className="mb-2 flex items-start justify-between">
                       <div>
-                        <h3 className="font-bold text-lg">{message.name}</h3>
-                        <p className="text-sm text-[#CBD5E1]">{message.email}</p>
+                        <h3 className="text-lg font-bold">{message.name}</h3>
+                        <p className="text-sm text-[var(--site-text-muted)]">{message.email}</p>
                       </div>
-                      <span className="text-sm text-[#CBD5E1]">{message.date}</span>
+                      <span className="text-sm text-[var(--site-text-muted)]">
+                        {message.date}
+                      </span>
                     </div>
-                    <p className="text-[#CBD5E1] mt-2">{message.preview}</p>
+                    <p className="mt-2 text-[var(--site-text-muted)]">{message.preview}</p>
                   </motion.div>
                 ))}
               </div>
