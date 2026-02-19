@@ -45,7 +45,7 @@ export function ProjectModal({ project, isOpen, onClose, onNext, onPrev }: Proje
               {/* Close Button */}
               <button
                 onClick={onClose}
-                className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-[var(--site-primary)]/20 backdrop-blur-sm hover:bg-[var(--site-primary)]/40 flex items-center justify-center transition-colors"
+                className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-[var(--site-primary)]/20 backdrop-blur-sm md:hover:bg-[var(--site-primary)]/40 flex items-center justify-center transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -53,13 +53,13 @@ export function ProjectModal({ project, isOpen, onClose, onNext, onPrev }: Proje
               {/* Navigation Buttons */}
               <button
                 onClick={onPrev}
-                className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full bg-[var(--site-primary)]/20 backdrop-blur-sm hover:bg-[var(--site-primary)]/40 flex items-center justify-center transition-colors"
+                className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full bg-[var(--site-primary)]/20 backdrop-blur-sm md:hover:bg-[var(--site-primary)]/40 flex items-center justify-center transition-colors"
               >
                 <ChevronLeft className="w-6 h-6" />
               </button>
               <button
                 onClick={onNext}
-                className="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full bg-[var(--site-primary)]/20 backdrop-blur-sm hover:bg-[var(--site-primary)]/40 flex items-center justify-center transition-colors"
+                className="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full bg-[var(--site-primary)]/20 backdrop-blur-sm md:hover:bg-[var(--site-primary)]/40 flex items-center justify-center transition-colors"
               >
                 <ChevronRight className="w-6 h-6" />
               </button>
