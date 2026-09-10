@@ -1,43 +1,107 @@
+# IB Designeer — Portfolio
 
-  # Portfolio website design
+Portfolio + back-office admin (React + Vite + Tailwind + Supabase).
 
-  This is a code bundle for Portfolio website design. The original project is available at https://www.figma.com/design/fjWz9AtbteeQquyTRKkdSx/Portfolio-website-design.
+## Demarrage
 
-  ## Running the code
+```bash
+npm install
+cp .env.example .env   # puis renseigner les valeurs
+npm run dev
+```
 
-  Run `npm i` to install the dependencies.
+Scripts disponibles :
 
-  Run `npm run dev` to start the development server.
+| Script | Role |
+| --- | --- |
+| `npm run dev` | serveur de developpement |
+| `npm run build` | build de production dans `dist/` |
+| `npm run preview` | previsualise le build |
+| `npm run typecheck` | verification TypeScript |
 
-  ## Supabase setup
+## Configuration Supabase
 
-  1. Copy `.env.example` to `.env`.
-  2. Fill:
-     - `VITE_SUPABASE_URL`
-     - `VITE_SUPABASE_ANON_KEY`
-     - `VITE_ADMIN_EMAILS` (emails admin separes par des virgules)
-  3. Create table `contact_messages` in Supabase with:
-     - `id` (uuid, primary key, default `gen_random_uuid()`)
-     - `name` (text, not null)
-     - `email` (text, not null)
-     - `phone` (text, nullable)
-     - `message` (text, not null)
-     - `created_at` (timestamptz, default `now()`)
-  4. If Row Level Security is enabled, add policies for the `anon` role:
-     - `INSERT` on `contact_messages` (for contact form submit)
-     - `SELECT` on `contact_messages` (for dashboard messages list)
-  5. Create `projects` table + `project-images` bucket for admin uploads:
-     - `projects` fields:
-       - `id` (uuid, primary key, default `gen_random_uuid()`)
-       - `title` (text, not null)
-       - `category` (text, not null)
-       - `description` (text, not null)
-       - `image_url` (text, not null)
-       - `image_path` (text, nullable)
-       - `created_at` (timestamptz, default `now()`)
-     - Create storage bucket name: `project-images` (public bucket)
-     - Add `anon` policies:
-       - `INSERT`, `SELECT` and `UPDATE` on `projects`
-       - `DELETE` on `projects`
-       - storage `INSERT/SELECT/DELETE` on bucket `project-images`
-  
+Le fichier `.env` (jamais commite) doit contenir :
+
+```
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<cle publishable ou anon>
+```
+
+Vite n'expose que les variables prefixees `VITE_`, et il faut **relancer
+`npm run dev` apres chaque modification du `.env`**.
+
+> Ne jamais mettre la `service_role` key ici : ce fichier est embarque dans le
+> bundle envoye au navigateur.
+
+## Schema attendu en base
+
+Le code est aligne sur le schema reellement deploye. Toute divergence de nom de
+colonne casse le back-office.
+
+### `public.projects`
+
+| Colonne | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid | PK, `gen_random_uuid()` |
+| `title` | text | NOT NULL, `char_length(btrim(title)) > 0` |
+| `category` | text | NOT NULL, non vide |
+| `summary` | text | NOT NULL, non vide — expose sous le nom `description` cote app |
+| `image_url` | text | NOT NULL, URL publique du bucket |
+| `image_path` | text | nullable, chemin dans le bucket (pour la suppression) |
+| `featured` | boolean | defaut `false` |
+| `created_at` / `updated_at` | timestamptz | defaut `now()` |
+
+### `public.messages` (formulaire de contact)
+
+| Colonne | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid | PK |
+| `name` | text | NOT NULL, non vide |
+| `email` | text | NOT NULL, validee par regex |
+| `phone` | text | nullable |
+| `service` | text | **NOT NULL** — envoye par le formulaire |
+| `message` | text | NOT NULL, non vide |
+| `read` | boolean | defaut `false` |
+| `created_at` | timestamptz | defaut `now()` |
+
+### Stockage
+
+Bucket public **`portfolio-assets`** — 5 Mo max par fichier, types autorises :
+`image/jpeg`, `image/png`, `image/webp`, `image/avif`, `image/gif`,
+`image/svg+xml`. Les images de projets sont rangees sous `projects/`.
+
+## Droits admin
+
+Les droits ne viennent **pas** d'une liste d'emails cote client : un compte est
+admin si son `auth.uid()` figure dans `public.admins`. La fonction
+`public.is_admin()` (SECURITY DEFINER) sert a la fois aux policies RLS et a
+l'application, via `supabase.rpc("is_admin")`.
+
+Pour promouvoir un compte existant :
+
+```sql
+insert into public.admins (user_id)
+select id from auth.users where email = 'adresse@exemple.com'
+on conflict do nothing;
+```
+
+Pour retirer les droits :
+
+```sql
+delete from public.admins
+where user_id = (select id from auth.users where email = 'adresse@exemple.com');
+```
+
+### Policies RLS en place
+
+- `projects` : lecture publique (`anon` + `authenticated`) ; insert / update /
+  delete reserves a `is_admin()`.
+- `messages` : insert public (formulaire de contact) ; lecture, update et delete
+  reserves a `is_admin()`.
+- `storage.objects` sur `portfolio-assets` : lecture publique ; insert / update /
+  delete reserves a `is_admin()`.
+
+## Design d'origine
+
+Maquette Figma : https://www.figma.com/design/fjWz9AtbteeQquyTRKkdSx/Portfolio-website-design

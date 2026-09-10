@@ -24,6 +24,9 @@ export function Projects() {
 
   const loadRemoteProjects = useCallback(async () => {
     if (!isSupabaseConfigured) {
+      setProjectsError(
+        "Supabase n'est pas configure. Renseignez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans le fichier .env, puis relancez `npm run dev`.",
+      );
       return;
     }
 
@@ -199,7 +202,7 @@ export function Projects() {
             ))}
           </div>
 
-          {filteredProjects.length === 0 && (
+          {!isLoadingRemoteProjects && !projectsError && filteredProjects.length === 0 && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -274,7 +277,7 @@ export function Projects() {
             </AnimatePresence>
           </motion.div>
 
-          {filteredProjects.length === 0 && (
+          {!isLoadingRemoteProjects && !projectsError && filteredProjects.length === 0 && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}

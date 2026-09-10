@@ -18,6 +18,7 @@ import {
   deleteProject,
   listProjects,
   updateProject,
+  validateProjectImage,
   type PortfolioProject,
 } from "../lib/projects";
 import { isSupabaseConfigured } from "../lib/supabase";
@@ -30,6 +31,9 @@ const PROJECT_CATEGORIES = [
   "Retouche photo",
   "Divers",
 ];
+
+const SUPABASE_NOT_CONFIGURED_MESSAGE =
+  "Supabase n'est pas configure. Renseignez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans le fichier .env, puis relancez `npm run dev`.";
 
 const DASHBOARD_SECTIONS = [
   { id: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -70,6 +74,7 @@ export function Dashboard() {
 
   const loadProjects = useCallback(async () => {
     if (!isSupabaseConfigured) {
+      setProjectError(SUPABASE_NOT_CONFIGURED_MESSAGE);
       return;
     }
 
@@ -89,6 +94,11 @@ export function Dashboard() {
   }, []);
 
   const loadMessages = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setMessagesError(SUPABASE_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
+
     setIsLoadingMessages(true);
     setMessagesError(null);
 
@@ -138,11 +148,10 @@ export function Dashboard() {
         id: message.id,
         name: message.name,
         email: message.email,
+        phone: message.phone,
+        service: message.service,
         date: new Date(message.created_at).toLocaleString("fr-FR"),
-        preview:
-          message.message.length > 96
-            ? `${message.message.slice(0, 96)}...`
-            : message.message,
+        preview: message.message,
       })),
     [messages],
   );
@@ -202,9 +211,7 @@ export function Dashboard() {
     const isUpdating = Boolean(editingProject);
 
     if (!isSupabaseConfigured) {
-      setProjectError(
-        "Supabase n'est pas configure. Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans .env.",
-      );
+      setProjectError(SUPABASE_NOT_CONFIGURED_MESSAGE);
       return;
     }
 
@@ -236,6 +243,7 @@ export function Dashboard() {
           imageFile: projectImageFile,
         });
         setProjectSuccess("Projet publie avec succes.");
+        toast.success("Projet publie avec succes.");
       }
 
       resetProjectForm();
@@ -244,12 +252,8 @@ export function Dashboard() {
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Impossible d'enregistrer le projet.";
-      setProjectError(
-        errorMessage,
-      );
-      if (isUpdating) {
-        toast.error(errorMessage);
-      }
+      setProjectError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsSavingProject(false);
     }
@@ -265,9 +269,12 @@ export function Dashboard() {
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setProjectError("Le fichier est trop lourd. Taille maximum: 10MB.");
+    const validationError = validateProjectImage(file);
+
+    if (validationError) {
+      setProjectError(validationError);
       e.target.value = "";
+      setProjectImageFile(null);
       return;
     }
 
@@ -342,7 +349,7 @@ export function Dashboard() {
         replace
         state={{
           from: `${location.pathname}${location.search}`,
-          reason: "unauthorized_email",
+          reason: "unauthorized",
         }}
       />
     );
@@ -598,7 +605,7 @@ export function Dashboard() {
                       : "Cliquez pour selectionner une image"}
                   </p>
                   <p className="text-xs text-[var(--site-text-muted)]/70">
-                    PNG, JPG, WEBP jusqu'a 10MB
+                    PNG, JPG, WEBP, AVIF, GIF ou SVG jusqu'a 5MB
                   </p>
                   {projectImageFile && (
                     <p className="mt-2 text-xs text-[var(--site-primary-accent)]">
@@ -614,7 +621,7 @@ export function Dashboard() {
                 <input
                   id="project-image-mobile"
                   type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/svg+xml"
                   onChange={handleProjectImageChange}
                   className="sr-only"
                 />
@@ -730,15 +737,29 @@ export function Dashboard() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-base font-semibold">{message.name}</h3>
-                      <p className="truncate text-sm text-[var(--site-text-muted)]">
+                      <a
+                        href={`mailto:${message.email}`}
+                        className="block truncate text-sm text-[var(--site-primary-accent)] hover:underline"
+                      >
                         {message.email}
-                      </p>
+                      </a>
+                      {message.phone && (
+                        <a
+                          href={`tel:${message.phone}`}
+                          className="block truncate text-sm text-[var(--site-text-muted)] hover:underline"
+                        >
+                          {message.phone}
+                        </a>
+                      )}
                     </div>
-                    <span className="text-[11px] text-[var(--site-text-muted)]">
+                    <span className="shrink-0 text-[11px] text-[var(--site-text-muted)]">
                       {message.date}
                     </span>
                   </div>
-                  <p className="mt-3 text-sm text-[var(--site-text-muted)]">
+                  <span className="mt-2 inline-block rounded-full border border-[var(--site-primary)]/25 bg-[var(--site-primary)]/10 px-2.5 py-0.5 text-[11px] text-[var(--site-text-muted)]">
+                    {message.service}
+                  </span>
+                  <p className="mt-3 whitespace-pre-line text-sm text-[var(--site-text-muted)]">
                     {message.preview}
                   </p>
                 </motion.article>
@@ -996,7 +1017,7 @@ export function Dashboard() {
                         : "Cliquez pour selectionner une image"}
                     </p>
                     <p className="text-sm text-[var(--site-text-muted)]/60">
-                      PNG, JPG, WEBP jusqu'a 10MB
+                      PNG, JPG, WEBP, AVIF, GIF ou SVG jusqu'a 5MB
                     </p>
                     {projectImageFile && (
                       <p className="mt-3 text-sm text-[var(--site-primary-accent)]">
@@ -1012,7 +1033,7 @@ export function Dashboard() {
                   <input
                     id="project-image"
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/svg+xml"
                     onChange={handleProjectImageChange}
                     className="sr-only"
                   />
@@ -1122,13 +1143,31 @@ export function Dashboard() {
                     <div className="mb-2 flex items-start justify-between">
                       <div>
                         <h3 className="text-lg font-bold">{message.name}</h3>
-                        <p className="text-sm text-[var(--site-text-muted)]">{message.email}</p>
+                        <a
+                          href={`mailto:${message.email}`}
+                          className="text-sm text-[var(--site-primary-accent)] hover:underline"
+                        >
+                          {message.email}
+                        </a>
+                        {message.phone && (
+                          <a
+                            href={`tel:${message.phone}`}
+                            className="block text-sm text-[var(--site-text-muted)] hover:underline"
+                          >
+                            {message.phone}
+                          </a>
+                        )}
                       </div>
-                      <span className="text-sm text-[var(--site-text-muted)]">
+                      <span className="shrink-0 text-sm text-[var(--site-text-muted)]">
                         {message.date}
                       </span>
                     </div>
-                    <p className="mt-2 text-[var(--site-text-muted)]">{message.preview}</p>
+                    <span className="inline-block rounded-full border border-[var(--site-primary)]/25 bg-[var(--site-primary)]/10 px-3 py-1 text-xs text-[var(--site-text-muted)]">
+                      {message.service}
+                    </span>
+                    <p className="mt-3 whitespace-pre-line text-[var(--site-text-muted)]">
+                      {message.preview}
+                    </p>
                   </motion.div>
                 ))}
               </div>

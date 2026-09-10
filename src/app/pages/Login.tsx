@@ -7,11 +7,11 @@ import { isSupabaseConfigured } from "../lib/supabase";
 
 type LocationState = {
   from?: string;
-  reason?: "unauthorized_email";
+  reason?: "unauthorized";
 };
 
 export function Login() {
-  const { isAdmin, isLoading, signIn, user } = useAuth();
+  const { isAdmin, isLoading, signIn, signOut, user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -30,8 +30,12 @@ export function Login() {
 
   const unauthorizedReason = useMemo(() => {
     const state = location.state as LocationState | null;
-    return state?.reason === "unauthorized_email";
+    return state?.reason === "unauthorized";
   }, [location.state]);
+
+  // Le bandeau ci-dessous couvre deja le cas "connecte sans droits" ; on ne
+  // duplique le message d'erreur que si la session a disparu entre-temps.
+  const isSignedInWithoutRights = !isLoading && Boolean(user) && !isAdmin;
 
   useEffect(() => {
     if (!isLoading && user && isAdmin) {
@@ -40,10 +44,10 @@ export function Login() {
   }, [isAdmin, isLoading, navigate, user]);
 
   useEffect(() => {
-    if (unauthorizedReason) {
-      setError("Acces refuse. Votre email n'est pas autorise en admin.");
+    if (unauthorizedReason && !isSignedInWithoutRights) {
+      setError("Acces refuse. Ce compte n'est pas administrateur du portfolio.");
     }
-  }, [unauthorizedReason]);
+  }, [isSignedInWithoutRights, unauthorizedReason]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +55,7 @@ export function Login() {
 
     if (!isSupabaseConfigured) {
       setError(
-        "Supabase n'est pas configure. Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans .env.",
+        "Supabase n'est pas configure. Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans .env, puis relancez `npm run dev`.",
       );
       return;
     }
@@ -89,10 +93,27 @@ export function Login() {
           Connectez-vous pour acceder directement au dashboard.
         </p>
 
-        {unauthorizedReason && (
-          <p className="mb-4 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-            Votre compte n'a pas les droits admin.
+        {!isSupabaseConfigured && (
+          <p className="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+            Supabase n'est pas configure : renseignez VITE_SUPABASE_URL et
+            VITE_SUPABASE_ANON_KEY dans le fichier .env, puis relancez le serveur.
           </p>
+        )}
+
+        {isSignedInWithoutRights && (
+          <div className="mb-4 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            <p>
+              Vous etes connecte avec {user?.email}, mais ce compte n'a pas les
+              droits admin.
+            </p>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="mt-2 underline underline-offset-2"
+            >
+              Se deconnecter et changer de compte
+            </button>
+          </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">

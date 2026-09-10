@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { Send, Mail, MessageSquare, User, Phone } from "lucide-react";
-import { createContactMessage } from "../lib/contactMessages";
+import { Send, Mail, MessageSquare, User, Phone, Briefcase } from "lucide-react";
+import { CONTACT_SERVICES, createContactMessage } from "../lib/contactMessages";
 import { isSupabaseConfigured } from "../lib/supabase";
 
+const EMPTY_FORM = {
+  name: "",
+  email: "",
+  phone: "",
+  service: CONTACT_SERVICES[0],
+  message: "",
+};
+
 export function Contact() {
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    message: "",
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -27,10 +30,11 @@ export function Contact() {
         name: formData.name.trim(),
         email: formData.email.trim(),
         phone: formData.phone.trim() || null,
+        service: formData.service,
         message: formData.message.trim(),
       });
 
-      setFormData({ name: "", email: "", phone: "", message: "" });
+      setFormData(EMPTY_FORM);
       setSubmitSuccess(
         "Merci pour votre message. Je vous repondrai dans les plus brefs delais.",
       );
@@ -46,7 +50,9 @@ export function Contact() {
   };
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >,
   ) => {
     setFormData((prev) => ({
       ...prev,
@@ -261,6 +267,40 @@ export function Contact() {
                   }`}
                   placeholder="+22655583867"
                 />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="mobile-service" className="mb-1.5 block text-[13px] min-[390px]:mb-2 min-[390px]:text-sm">
+                Service souhaite
+              </label>
+              <div className="relative">
+                <Briefcase
+                  className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transition-colors ${
+                    focusedField === "mobile-service"
+                      ? "text-[var(--site-primary-accent)]"
+                      : "text-[var(--site-text-muted)]"
+                  }`}
+                />
+                <select
+                  id="mobile-service"
+                  name="service"
+                  value={formData.service}
+                  onChange={handleChange}
+                  onFocus={() => setFocusedField("mobile-service")}
+                  onBlur={() => setFocusedField(null)}
+                  className={`min-h-10 w-full appearance-none rounded-xl border bg-[var(--site-bg)]/65 py-2.5 pl-9 pr-3 text-[13px] transition-all duration-300 focus:outline-none min-[360px]:min-h-11 min-[360px]:py-3 min-[360px]:pl-10 min-[360px]:text-sm ${
+                    focusedField === "mobile-service"
+                      ? "border-[var(--site-primary-accent)]"
+                      : "border-[var(--site-primary)]/30"
+                  }`}
+                >
+                  {CONTACT_SERVICES.map((service) => (
+                    <option key={service} value={service}>
+                      {service}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -504,6 +544,40 @@ export function Contact() {
                       }`}
                       placeholder="+22655583867"
                     />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="service" className="mb-2 block text-sm">
+                    Service souhaite
+                  </label>
+                  <div className="relative">
+                    <Briefcase
+                      className={`pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 transition-colors ${
+                        focusedField === "service"
+                          ? "text-[var(--site-primary-accent)]"
+                          : "text-[var(--site-text-muted)]"
+                      }`}
+                    />
+                    <select
+                      id="service"
+                      name="service"
+                      value={formData.service}
+                      onChange={handleChange}
+                      onFocus={() => setFocusedField("service")}
+                      onBlur={() => setFocusedField(null)}
+                      className={`w-full appearance-none rounded-2xl border bg-[var(--site-bg)]/50 py-4 pl-12 pr-4 transition-all duration-300 focus:outline-none ${
+                        focusedField === "service"
+                          ? "border-[var(--site-primary-accent)] shadow-lg shadow-[var(--site-primary-accent)]/20"
+                          : "border-[var(--site-primary)]/30"
+                      }`}
+                    >
+                      {CONTACT_SERVICES.map((service) => (
+                        <option key={service} value={service}>
+                          {service}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 

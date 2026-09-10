@@ -10,21 +10,21 @@ import {
 import type { Session, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
-const ADMIN_EMAILS = (import.meta.env.VITE_ADMIN_EMAILS ?? "")
-  .split(",")
-  .map((email) => email.trim().toLowerCase())
-  .filter(Boolean);
+/**
+ * Les droits admin viennent de la base, pas d'une liste d'emails cote client :
+ * la fonction `public.is_admin()` verifie que auth.uid() est present dans
+ * `public.admins`. C'est la meme source de verite que les policies RLS, donc
+ * l'UI ne peut plus afficher un acces que la base refusera ensuite.
+ */
+async function fetchIsAdmin(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("is_admin");
 
-function isAllowedAdminEmail(email: string | null | undefined) {
-  if (ADMIN_EMAILS.length === 0) {
+  if (error) {
+    console.warn("Verification du role admin impossible:", error.message);
     return false;
   }
 
-  if (!email) {
-    return false;
-  }
-
-  return ADMIN_EMAILS.includes(email.trim().toLowerCase());
+  return data === true;
 }
 
 type AuthContextValue = {
@@ -40,9 +40,11 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+
+  const user = session?.user ?? null;
+  const userId = user?.id ?? null;
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -52,54 +54,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let mounted = true;
 
-    const loadSession = async () => {
-      const { data, error } = await supabase.auth.getSession();
-
+    void supabase.auth.getSession().then(({ data, error }) => {
       if (!mounted) {
         return;
       }
 
-      if (!error) {
-        const nextSession = data.session ?? null;
-        const nextUser = nextSession?.user ?? null;
-        const allowed = isAllowedAdminEmail(nextUser?.email);
-
-        if (nextSession && !allowed) {
-          await supabase.auth.signOut();
-          setSession(null);
-          setUser(null);
-          setIsAdmin(false);
-        } else {
-          setSession(nextSession);
-          setUser(nextUser);
-          setIsAdmin(allowed);
-        }
+      if (error) {
+        console.warn("Session Supabase illisible:", error.message);
       }
 
-      setIsLoading(false);
-    };
+      setSession(data?.session ?? null);
 
-    void loadSession();
+      if (!data?.session) {
+        setIsLoading(false);
+      }
+    });
 
+    // Le callback reste synchrone : appeler le SDK Supabase depuis l'interieur
+    // peut bloquer le client. La verification admin se fait dans l'effet suivant.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      const nextUser = nextSession?.user ?? null;
-      const allowed = isAllowedAdminEmail(nextUser?.email);
+      setSession(nextSession ?? null);
 
-      if (nextSession && !allowed) {
-        void supabase.auth.signOut();
-        setSession(null);
-        setUser(null);
+      if (!nextSession) {
         setIsAdmin(false);
         setIsLoading(false);
-        return;
       }
-
-      setSession(nextSession ?? null);
-      setUser(nextUser);
-      setIsAdmin(allowed);
-      setIsLoading(false);
     });
 
     return () => {
@@ -108,34 +89,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isSupabaseConfigured || !userId) {
+      return;
+    }
+
+    let mounted = true;
+    setIsLoading(true);
+
+    void fetchIsAdmin().then((allowed) => {
+      if (!mounted) {
+        return;
+      }
+
+      setIsAdmin(allowed);
+      setIsLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [userId]);
+
   const signIn = useCallback(async (email: string, password: string) => {
     if (!isSupabaseConfigured) {
       throw new Error(
-        "Supabase n'est pas configure. Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans .env.",
+        "Supabase n'est pas configure. Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans .env, puis relancez `npm run dev`.",
       );
     }
 
-    if (ADMIN_EMAILS.length === 0) {
-      throw new Error(
-        "Configuration manquante: ajoutez VITE_ADMIN_EMAILS dans .env (emails admin separes par des virgules).",
-      );
-    }
-
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
       throw new Error(error.message);
     }
 
-    if (!isAllowedAdminEmail(data.user?.email)) {
+    const allowed = await fetchIsAdmin();
+
+    if (!allowed) {
       await supabase.auth.signOut();
       throw new Error(
-        "Acces refuse. Cet email n'est pas autorise pour l'administration.",
+        "Acces refuse. Ce compte n'est pas administrateur du portfolio.",
       );
     }
+
+    setIsAdmin(true);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -148,6 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) {
       throw new Error(error.message);
     }
+
+    setIsAdmin(false);
   }, []);
 
   const value = useMemo<AuthContextValue>(
